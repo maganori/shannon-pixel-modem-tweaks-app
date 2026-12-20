@@ -64,13 +64,13 @@ class RootNvAccess : NvAccess {
   companion object {
     fun parseGetNvOutput(output: String): Map<Int, String> {
       val values = mutableMapOf<Int, String>()
+      // Values can contain commas (e.g. "01,00" for a 2-byte band), so
+      // splitting on "," breaks; match the quoted fields instead.
+      val regex = Regex("""^\+GOOGGETNV: "([^"]+)",(\d+),"([^"]*)"$""")
       for (rawLine in output.split("\n")) {
-        val line = rawLine.trim()
-        if (!line.startsWith("+GOOGGETNV: ")) continue
-        val parts = line.removePrefix("+GOOGGETNV: ").split(",")
-        if (parts.size != 3) continue
-        val index = parts[1].trim().toIntOrNull() ?: continue
-        values[index] = parts[2].trim().removeSurrounding("\"")
+        val match = regex.matchEntire(rawLine.trim()) ?: continue
+        val index = match.groupValues[2].toIntOrNull() ?: continue
+        values[index] = match.groupValues[3]
       }
       return values
     }

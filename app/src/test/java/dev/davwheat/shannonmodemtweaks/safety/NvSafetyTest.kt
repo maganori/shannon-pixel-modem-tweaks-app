@@ -181,8 +181,9 @@ class NvSafetyTest {
       """
       +GOOGGETNV: "NV_A",0,"01"
       +GOOGGETNV: "NV_A",1,"02"
+      +GOOGGETNV: "NV_B",8,"01,01"
       OK
       """.trimIndent()
-    assertEquals(mapOf(0 to "01", 1 to "02"), RootNvAccess.parseGetNvOutput(output))
+    assertEquals(mapOf(0 to "01", 1 to "02", 8 to "01,01"), RootNvAccess.parseGetNvOutput(output))
   }
 }

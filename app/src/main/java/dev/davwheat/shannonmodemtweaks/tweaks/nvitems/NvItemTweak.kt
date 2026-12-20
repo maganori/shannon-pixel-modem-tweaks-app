@@ -53,15 +53,14 @@ abstract class NvItemTweak : Tweak() {
         continue
       }
 
-      val nvItem = line.removePrefix("+GOOGGETNV: ").split(",")
+      // Values can contain commas (e.g. "01,00"), so match quoted fields.
+      val match =
+        Regex("""^\+GOOGGETNV: "([^"]+)",(\d+),"([^"]*)"$""").matchEntire(line)
+          ?: continue
 
-      if (nvItem.size != 3) {
-        continue
-      }
-
-      val id = nvItem[0].removeSurrounding("\"")
-      val index = nvItem[1].toInt()
-      val value = nvItem[2].removeSurrounding("\"")
+      val id = match.groupValues[1]
+      val index = match.groupValues[2].toInt()
+      val value = match.groupValues[3]
 
       Timber.d("Found nvitem: $id, $index, $value")
 
