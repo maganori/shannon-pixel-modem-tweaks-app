@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +55,9 @@ import dev.davwheat.shannonmodemtweaks.safety.HistoryEntry
 import dev.davwheat.shannonmodemtweaks.safety.RootNvAccess
 import dev.davwheat.shannonmodemtweaks.safety.SafetyJson
 import dev.davwheat.shannonmodemtweaks.safety.SafetyStore
+import dev.davwheat.shannonmodemtweaks.safety.SlotSelection
+import dev.davwheat.shannonmodemtweaks.safety.filterBySlot
+import dev.davwheat.shannonmodemtweaks.safety.isDsItem
 import dev.davwheat.shannonmodemtweaks.safety.Snapshot
 import dev.davwheat.shannonmodemtweaks.safety.TweakConflict
 import dev.davwheat.shannonmodemtweaks.safety.TweakMatchState
@@ -214,6 +218,12 @@ fun TweaksList() {
   applyTweak?.let { tweak ->
     val state = tweaksState[tweak.name]
     val conflicts = remember(tweak) { conflictsFor(tweak, flatTweaks) }
+    var slotSelection by remember(tweak) { mutableStateOf(SlotSelection.BOTH) }
+    val hasDsItems = tweak.nvItems.any { it.isDsItem() }
+    val targetIds =
+      remember(tweak, slotSelection) {
+        filterBySlot(tweak.nvItems, slotSelection).map { it.id to it.index }.toSet()
+      }
     AlertDialog(
       onDismissRequest = { if (!busy) applyTweak = null },
       title = { Text("適用前の確認") },
@@ -234,9 +244,34 @@ fun TweaksList() {
               modifier = Modifier.padding(bottom = 8.dp),
             )
           }
+          if (hasDsItems) {
+            Text("適用先スロット", fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              listOf(
+                SlotSelection.SLOT1 to "SIM1",
+                SlotSelection.SLOT2 to "SIM2",
+                SlotSelection.BOTH to "両方",
+              ).forEach { (selection, label) ->
+                RadioButton(
+                  selected = slotSelection == selection,
+                  onClick = { slotSelection = selection },
+                  enabled = !busy,
+                )
+                Text(label, modifier = Modifier.padding(end = 8.dp))
+              }
+            }
+            Text(
+              "SIM1は無印の項目、SIM2は_DS付きの項目だけを書き換えます。" +
+                "両スロット共通の項目はSIM1側に含まれます。",
+              style = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.padding(bottom = 8.dp),
+            )
+          }
           SelectionContainer {
             Text(
-              state?.let { itemLinesJa(it) } ?: "読み取り中…",
+              state?.let {
+                itemLinesJa(it.copy(items = it.items.filter { i -> (i.item.id to i.item.index) in targetIds }))
+              } ?: "読み取り中…",
               style = TextStyle(fontFamily = FontFamily.Monospace),
             )
           }
@@ -248,7 +283,8 @@ fun TweaksList() {
           onClick = {
             busy = true
             scope.launch {
-              val result = withContext(Dispatchers.IO) { applyWithSnapshot(tweak, access) }
+              val result =
+                withContext(Dispatchers.IO) { applyWithSnapshot(tweak, access, selection = slotSelection) }
               withContext(Dispatchers.IO) {
                 store.saveSnapshot(result.snapshot)
                 store.appendHistory(
@@ -257,7 +293,7 @@ fun TweaksList() {
                     "apply",
                     tweak.name,
                     result.success,
-                    "${result.verifiedCount}/${result.totalCount} verified",
+                    "${result.verifiedCount}/${result.totalCount} verified, slot=$slotSelection",
                   )
                 )
               }

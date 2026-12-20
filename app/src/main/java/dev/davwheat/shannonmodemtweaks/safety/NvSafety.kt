@@ -112,15 +112,35 @@ data class TweakState(
       }
 }
 
+/**
+ * Which SIM slot's NV items to apply. Items whose id ends with "_DS" or
+ * starts with "DS." belong to slot 2; the rest belong to slot 1 (items with
+ * no DS counterpart, e.g. !SAEL3.*, are shared and counted as slot 1).
+ */
+enum class SlotSelection { SLOT1, SLOT2, BOTH }
+
+fun NvItem.isDsItem(): Boolean = id.endsWith("_DS") || id.startsWith("DS.")
+
+fun filterBySlot(items: List<NvItem>, selection: SlotSelection): List<NvItem> =
+  when (selection) {
+    SlotSelection.BOTH -> items
+    SlotSelection.SLOT1 -> items.filter { !it.isDsItem() }
+    SlotSelection.SLOT2 -> items.filter { it.isDsItem() }
+  }
+
 /** Reads current values for every item of [tweak] (one read per distinct id). */
-fun evaluateTweak(tweak: NvItemTweak, access: NvAccess): TweakState {
+fun evaluateTweak(
+  tweak: NvItemTweak,
+  access: NvAccess,
+  items: List<NvItem> = tweak.nvItems,
+): TweakState {
   val cache = mutableMapOf<String, NvReadResult>()
-  val items =
-    tweak.nvItems.map { item ->
+  val itemStates =
+    items.map { item ->
       val result = cache.getOrPut(item.id) { access.read(item.id) }
       ItemState(item, if (result.readable) result.values[item.index] else null)
     }
-  return TweakState(tweak.name, items)
+  return TweakState(tweak.name, itemStates)
 }
 
 /** A pair of tweaks that write the same (id, index) with different values. */
@@ -188,11 +208,13 @@ fun applyWithSnapshot(
   tweak: NvItemTweak,
   access: NvAccess,
   nowMs: Long = System.currentTimeMillis(),
+  selection: SlotSelection = SlotSelection.BOTH,
 ): ApplyResult {
-  val before = evaluateTweak(tweak, access)
+  val targetItems = filterBySlot(tweak.nvItems, selection)
+  val before = evaluateTweak(tweak, access, targetItems)
   val snapshot = Snapshot(tweak.name, nowMs, before.items)
-  val (ok, output) = access.write(tweak.nvItems)
-  val after = evaluateTweak(tweak, access)
+  val (ok, output) = access.write(targetItems)
+  val after = evaluateTweak(tweak, access, targetItems)
   return ApplyResult(
     success = ok && after.state == TweakMatchState.FULL,
     snapshot = snapshot,

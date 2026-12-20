@@ -36,5 +36,20 @@ class AdditionalNrSaLockingJP : NvItemTweak(), Parcelable {
           id = "!NRRRC.NUM_SUPPORTED_NR_BAND_LIST",
           value = bands.size.toNvItemHexString(2),
         ),
+
+        // Slot 2 (DS) equivalents
+        *bands
+          .mapIndexed { index, band ->
+            NvItem(
+              id = "!NRRRC.SUPPORTED_NR_BAND_LIST_DS",
+              index = index,
+              value = band.toNvItemHexString(2),
+            )
+          }
+          .toTypedArray(),
+        NvItem(
+          id = "!NRRRC.NUM_SUPPORTED_NR_BAND_LIST_DS",
+          value = bands.size.toNvItemHexString(2),
+        ),
       )
 }

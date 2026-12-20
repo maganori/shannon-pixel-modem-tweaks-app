@@ -186,4 +186,18 @@ class NvSafetyTest {
       """.trimIndent()
     assertEquals(mapOf(0 to "01", 1 to "02", 8 to "01,01"), RootNvAccess.parseGetNvOutput(output))
   }
+
+  @Test
+  fun `filter by slot`() {
+    val items =
+      listOf(
+        NvItem("NV_A", "01"),
+        NvItem("NV_A_DS", "01"),
+        NvItem("DS.NV_B", "01"),
+        NvItem("NV_C", "01"),
+      )
+    assertEquals(listOf("NV_A", "NV_C"), filterBySlot(items, SlotSelection.SLOT1).map { it.id })
+    assertEquals(listOf("NV_A_DS", "DS.NV_B"), filterBySlot(items, SlotSelection.SLOT2).map { it.id })
+    assertEquals(4, filterBySlot(items, SlotSelection.BOTH).size)
+  }
 }
