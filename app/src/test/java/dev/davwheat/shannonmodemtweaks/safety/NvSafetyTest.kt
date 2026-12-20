@@ -203,5 +203,10 @@ class NvSafetyTest {
       filterBySlot(items, SlotSelection.SLOT2).map { it.id },
     )
     assertEquals(4, filterBySlot(items, SlotSelection.BOTH).size)
+
+    // UECAPA index carries the slot.
+    val uecapa = listOf(NvItem("UECAPA_X", "01"), NvItem("UECAPA_X", "01", index = 1))
+    assertEquals(SlotClass.SIM1, slotClassOf(uecapa[0], uecapa))
+    assertEquals(SlotClass.SIM2, slotClassOf(uecapa[1], uecapa))
   }
 }
