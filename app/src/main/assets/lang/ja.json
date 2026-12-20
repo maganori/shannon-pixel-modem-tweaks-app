@@ -1,0 +1,42 @@
+{
+  "categories": {
+    "Core Improvements": "基本改善",
+    "IMS": "IMS（通話）",
+    "Release 14": "Release 14",
+    "Feature group indicators": "FGI（機能グループ指標）",
+    "NR only": "NR専用",
+    "LTE Capabilities filters": "LTE能力フィルタ",
+    "Advanced": "上級"
+  },
+  "tweaks": {
+    "Additional LTE bands": {"name": "LTEバンド追加", "description": "HW対応LTEバンドを全て有効化。MCC（国コード）によるバンド制限とFCCバンド制限（両スロット）を切り、全RFバンド対応をオンにする。RFが対応していないバンドは掴めない。"},
+    "Enable additional NR SA locking": {"name": "NR SAバンド追加（全体版）", "description": "NR SA対応バンドにn1/2/3/5/7/8/12/14/20/25/26/28/29/30/38/40/41/48/66/70/71/75/77/78/79/257/258/260/261を追加する。"},
+    "Enable additional NR SA JP": {"name": "NR SAバンド追加（日本版）", "description": "NR SA対応バンドにn1/3/28/40/41/77/78/79/257を追加する。"},
+    "UE signal measurement logging and reporting": {"name": "UE信号測定ログ・報告", "description": "網制御のセル信号測定（分析用）を端末に許可する。"},
+    "Enable HPUE PC1.5": {"name": "HPUE PC1.5有効化", "description": "n41/n77/n78でHPUEパワークラス1.5（高出力送信）を有効化する。"},
+    "Enable NSA and SA 5G modes": {"name": "5G NSA/SA両モード有効化", "description": "NR CONFIG MODEをNSA+SAに設定する。"},
+    "NR-DC Support": {"name": "NR-DC対応", "description": "NR-DC（NR同士のデュアルコネクティビティ）を有効化し、SIMベースのバンド制限を切る。SIM交換で戻ることがある。"},
+    "Enable n257, n258, n260 and n261": {"name": "ミリ波n257/258/260/261有効化", "description": "FR2ミリ波4バンドをUE能力に載せる。国内で使われるのはn257のみ。"},
+    "Enable 5G NSA and SA when roaming": {"name": "ローミング時5G NSA/SA有効化", "description": "ローミング中のNR無効化設定を緩める。"},
+    "Set UE capability release to Rel 16": {"name": "UE能力リリースをRel-16に", "description": "LTE/NR両方の申告リリースをRel-16にする。"},
+    "Set NR release to rel 17": {"name": "NRリリースをRel-17に", "description": "NRの申告リリースをRel-17にする。"},
+    "Enhanced IMS call quality": {"name": "IMS通話品質向上", "description": "EVS-SWB高ビットレートIMS通話を有効化する。"},
+    "Enable BWP Numerology IEs": {"name": "BWPニューメロロジーIE有効化", "description": "BWP（帯域幅パート）関連の能力申告を有効化する。"},
+    "NR Combos Optimization": {"name": "NRコンボ最適化", "description": "UE能力応答を圧縮する。Pixel 8以降は既定で有効とされる。"},
+    "Enable RRC Inactive state support": {"name": "RRC Inactive対応", "description": "RRC_INACTIVE状態の対応を申告する。"},
+    "Enable RRC UL Segmentation": {"name": "RRC ULセグメンテーション", "description": "上りRRCメッセージ分割（Rel-16）対応を申告する。"},
+    "SRS Tx antenna switching": {"name": "SRS送信アンテナ切替", "description": "受信アンテナチェーンから参照信号を送信し、下り性能改善を狙う。"},
+    "NR CSI-RS increase max TRS to 50": {"name": "NR CSI-RS TRS最大50", "description": "CSI-RSのトラッキング信号を最大50まで有効化する（時間・周波数ずれ補正用）。"},
+    "TM7-9 UE specific reference signal support": {"name": "TM7-9 UE固有参照信号", "description": "TM7-9でUE固有参照信号を解釈し、下りビームフォーミングに対応する。"},
+    "UE Tx antenna selection": {"name": "UE送信アンテナ選択", "description": "複数送信アンテナがある場合にポート0/1を選択できるようにする。"},
+    "256QAM upload support": {"name": "256QAMアップロード", "description": "LTEとNRで上り256QAMを有効化する。"},
+    "Enable various LTE FGIs": {"name": "LTE FGI各種有効化", "description": "LTEの機能グループ指標（FGI）を対応として申告する。"},
+    "Disable Reduced Format": {"name": "Reduced Format無効化", "description": "LTEコンビネーションのReduced Formatを無効化する。"},
+    "Ignore MAX CCs": {"name": "最大CC数要求を無視", "description": "網からのrequestedMaxCCsDL/ULを無視する。"},
+    "Ignore requested bands": {"name": "要求バンドを無視", "description": "網からの要求周波数バンド指定を無視する。"},
+    "Ignore Skip Fallback": {"name": "Skip Fallback要求を無視", "description": "requestSkipFallbackComb等を無視する。"},
+    "TBS 33B support for 256QAM LTE": {"name": "TBS 33B（LTE 256QAM）", "description": "256QAM用TBSインデックス33Bを有効化し、下り約3%向上を狙う。"},
+    "VoLTE recommended bitrate support R14": {"name": "VoLTE推奨ビットレートR14", "description": "VoLTE推奨ビットレート（Rel-14）対応を有効化する。"},
+    "Max UE Cat": {"name": "UEカテゴリ最大化", "description": "LTEのUEカテゴリとDL/ULカテゴリを最大値に設定する。"}
+  }
+}

@@ -74,6 +74,7 @@ import dev.davwheat.shannonmodemtweaks.tweaks.Tweak
 import dev.davwheat.shannonmodemtweaks.tweaks.nvitems.NvItemTweak
 import dev.davwheat.shannonmodemtweaks.ui.theme.ShannonModemTweaksTheme
 import dev.davwheat.shannonmodemtweaks.utils.InferDevice
+import dev.davwheat.shannonmodemtweaks.utils.Lang
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -140,6 +141,7 @@ fun TweaksList() {
   val defaultTerminalText = stringResource(R.string.default_terminal_output)
   val context = LocalContext.current
   val store = remember { SafetyStore(context.filesDir) }
+  remember { Lang.load(context) }
   val access = remember { RootNvAccess() }
 
   val listState = rememberLazyListState()
@@ -233,7 +235,7 @@ fun TweaksList() {
     val state = tweaksState[tweak.name]
     AlertDialog(
       onDismissRequest = { detailTweak = null },
-      title = { Text(tweak.name) },
+      title = { Text(Lang.tweakName(tweak)) },
       text = {
         Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
           Text(stateLabelJa(state), fontWeight = FontWeight.Bold)
@@ -269,7 +271,7 @@ fun TweaksList() {
       title = { Text("適用前の確認") },
       text = {
         Column(modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-          Text(tweak.name, fontWeight = FontWeight.Bold)
+          Text(Lang.tweakName(tweak), fontWeight = FontWeight.Bold)
           Text(
             "適用すると、下の値がモデムに書き込まれます。適用前の値は自動で保存（スナップショット）され、あとから「元に戻す」で書き戻せます。",
             modifier = Modifier.padding(vertical = 8.dp),
@@ -362,7 +364,7 @@ fun TweaksList() {
       title = { Text("元に戻す前の確認") },
       text = {
         Column(modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-          Text(tweak.name, fontWeight = FontWeight.Bold)
+          Text(Lang.tweakName(tweak), fontWeight = FontWeight.Bold)
           if (snapshot == null) {
             Text("保存された適用前の値がありません。このアプリで適用したときに自動保存された分だけ戻せます。")
           } else {
@@ -536,7 +538,7 @@ fun TweaksList() {
         }
 
         allTweaks.forEach { (category, tweaks) ->
-          stickyHeader(key = category) { TweaksCategoryHeader(category = category) }
+          stickyHeader(key = category) { TweaksCategoryHeader(category = Lang.category(category)) }
           items(tweaks.filter { it.isTweakCompatible(device) }) { tweak ->
             if (tweak is NvItemTweak) {
               TweaksListItem(
@@ -602,11 +604,11 @@ fun TweaksListItem(
   Surface {
     Column(modifier = modifier.padding(vertical = 12.dp, horizontal = 16.dp)) {
       Text(
-        text = tweak.name,
+        text = Lang.tweakName(tweak),
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.padding(bottom = 4.dp),
       )
-      Text(text = tweak.description, style = MaterialTheme.typography.bodyMedium)
+      Text(text = Lang.tweakDescription(tweak), style = MaterialTheme.typography.bodyMedium)
       Text(
         text = stateLabelJa(state),
         style = MaterialTheme.typography.bodyMedium,

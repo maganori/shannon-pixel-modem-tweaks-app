@@ -98,8 +98,10 @@ for _d in sorted((WORK / "libs").iterdir()):
         if _pkg and _pkg != "dev.davwheat.shannonmodemtweaks" and _pkg not in _lib_pkgs:
             _lib_pkgs.append(_pkg)
 print(f"{len(_lib_pkgs)} library packages for R generation")
+_assets = APP / "app/src/main/assets"
 run([BT / "aapt2", "link", "-o", WORK / "resources.apk",
      "-I", ANDROID_JAR, "--manifest", WORK / "AndroidManifest.xml",
+     *(["-A", _assets] if _assets.exists() else []),
      "--java", WORK / "gen", "--auto-add-overlay",
      "--extra-packages", ":".join(_lib_pkgs)] + flats)
 
