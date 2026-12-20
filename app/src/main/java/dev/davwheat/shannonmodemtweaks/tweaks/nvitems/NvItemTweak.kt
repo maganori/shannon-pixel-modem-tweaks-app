@@ -122,7 +122,7 @@ abstract class NvItemTweak : Tweak() {
               "Comparing ${nv.id}: ${nv.index}, ${nv.value} to ${it.index}, ${it.value}"
             )
 
-            it.index == nv.index && it.value == nv.value
+            it.index == nv.index && it.value.equals(nv.value, ignoreCase = true)
           } ?: false
 
         if (!out) {
