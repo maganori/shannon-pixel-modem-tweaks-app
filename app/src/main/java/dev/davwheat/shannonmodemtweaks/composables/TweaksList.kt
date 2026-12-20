@@ -75,17 +75,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun stateLabelJa(state: TweakState?): String =
-  when (state?.state) {
-    null -> "確認中…"
-    TweakMatchState.FULL -> "完全一致（${state.matchedCount}/${state.totalCount}）"
-    TweakMatchState.PARTIAL ->
-      "部分一致（${state.matchedCount}/${state.totalCount}）" +
-        if (state.unreadableCount > 0) "・読めない項目 ${state.unreadableCount} 件" else ""
-    TweakMatchState.NONE ->
-      "未適用（0/${state.totalCount}）" +
-        if (state.unreadableCount > 0) "・読めない項目 ${state.unreadableCount} 件" else ""
-  }
+private fun stateLabelJa(state: TweakState?): String {
+  if (state == null) return "確認中…"
+  val base =
+    when (state.state) {
+      TweakMatchState.FULL -> "完全一致"
+      TweakMatchState.PARTIAL -> "部分一致"
+      TweakMatchState.NONE -> "未適用"
+    }
+  val sim1 = state.items.filter { !it.item.isDsItem() }
+  val sim2 = state.items.filter { it.item.isDsItem() }
+  val counts =
+    if (sim2.isEmpty()) {
+      "（${state.matchedCount}/${state.totalCount}）"
+    } else {
+      "（SIM1 ${sim1.count { it.matches }}/${sim1.size}・" +
+        "SIM2 ${sim2.count { it.matches }}/${sim2.size}）"
+    }
+  val unreadable =
+    if (state.unreadableCount > 0) "・読めない項目 ${state.unreadableCount} 件" else ""
+  return base + counts + unreadable
+}
 
 private fun itemLinesJa(state: TweakState): String =
   state.items.joinToString("\n") { item ->
