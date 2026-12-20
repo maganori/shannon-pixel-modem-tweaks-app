@@ -12,7 +12,11 @@ class AdditionalLteBands : NvItemTweak(), Parcelable {
   override val name = "Additional LTE bands"
 
   @IgnoredOnParcel
-  override val description = "Enable hw supported LTE bands"
+  override val description =
+    "Enable all hardware-supported LTE bands: disables MCC-based band " +
+      "restriction and FCC band restriction (both SIM slots), and turns " +
+      "on all-RF-band support. Bands the hardware/RF front-end cannot " +
+      "tune still will not work."
 
   override val nvItems: List<NvItem>
     get() =
