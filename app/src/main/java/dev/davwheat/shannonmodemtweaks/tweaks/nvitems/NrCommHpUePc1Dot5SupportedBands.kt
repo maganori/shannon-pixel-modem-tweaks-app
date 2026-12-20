@@ -30,8 +30,14 @@ class NrCommHpUePc1Dot5SupportedBands : NvItemTweak(), Parcelable {
             value = band.toNvItemHexString(2)
           )
         )
-      } + NvItem(
-        id = "!NRCOMM_PC1DOT5_SUPPORTED_BANDS_NUM",
-        value = bands.size.toNvItemHexString(1)
+      } + listOf(
+        NvItem(
+          id = "!NRCOMM_PC1DOT5_SUPPORTED_BANDS_NUM",
+          value = bands.size.toNvItemHexString(1)
+        ),
+        NvItem(
+          id = "!NRCOMM_PC1DOT5_SUPPORTED_BANDS_NUM_DS",
+          value = bands.size.toNvItemHexString(1)
+        )
       )
 }

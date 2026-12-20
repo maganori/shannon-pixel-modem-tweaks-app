@@ -19,5 +19,6 @@ class PhyUeSpecificRefSigSupport : NvItemTweak(), Parcelable {
     get() =
       listOf(
         NvItem(id = "UECAPA_PHY_UE_SPECIFIC_REF_SIG_SUPPORT", value = "01"),
+        NvItem(id = "UECAPA_PHY_UE_SPECIFIC_REF_SIG_SUPPORT", index = 1, value = "01"),
       )
 }

@@ -19,5 +19,6 @@ class PhyUeTxAntennaSelectionSupport : NvItemTweak(), Parcelable {
     get() =
       listOf(
         NvItem(id = "UECAPA_PHY_UE_TX_ANTENNASEL_SUPPORT", value = "01"),
+        NvItem(id = "UECAPA_PHY_UE_TX_ANTENNASEL_SUPPORT", index = 1, value = "01"),
       )
 }

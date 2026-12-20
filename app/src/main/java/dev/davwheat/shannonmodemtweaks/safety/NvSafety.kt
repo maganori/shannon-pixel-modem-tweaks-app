@@ -130,15 +130,16 @@ enum class SlotClass { SIM1, SIM2, SHARED }
  */
 fun slotClassOf(item: NvItem, items: List<NvItem>): SlotClass {
   if (item.isDsItem()) return SlotClass.SIM2
-  // UECAPA items carry the slot in the index: [0]=SIM1, [1]=SIM2.
+  // Items with no DS counterpart but exactly indexes [0]/[1] carry the
+  // slot in the index: [0]=SIM1, [1]=SIM2 (UECAPA_*, !LTEL3.*).
   // Verified 2026-12-20 by swapping the SIM1 card: only [0] values reset.
-  if (item.id.startsWith("UECAPA_")) {
+  val ids = items.map { it.id }.toSet()
+  if ((item.id + "_DS") !in ids && ("DS." + item.id) !in ids) {
     val indexes = items.filter { it.id == item.id }.map { it.index }.toSet()
-    if (0 in indexes && 1 in indexes) {
+    if (indexes == setOf(0, 1)) {
       return if (item.index == 1) SlotClass.SIM2 else SlotClass.SIM1
     }
   }
-  val ids = items.map { it.id }.toSet()
   return if ((item.id + "_DS") in ids || ("DS." + item.id) in ids) {
     SlotClass.SIM1
   } else {

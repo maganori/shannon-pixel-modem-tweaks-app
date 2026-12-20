@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import dev.davwheat.shannonmodemtweaks.R
 import dev.davwheat.shannonmodemtweaks.safety.HistoryEntry
@@ -108,12 +109,30 @@ private fun stateLabelJa(state: TweakState?): String {
   return base + counts + unreadable
 }
 
-private fun itemLinesJa(state: TweakState): String =
-  state.items.joinToString("\n") { item ->
-    val current = item.currentValue ?: "読めない（このFWでは無効な名前の可能性）"
-    val mark = if (item.matches) "一致" else "不一致"
-    "・${item.item.id}[${item.item.index}]\n  現在: $current / tweak値: ${item.item.value}（$mark）"
-  }
+private fun itemLinesJa(state: TweakState): String {
+  val allItems = state.items.map { it.item }
+  val groups =
+    listOf(
+      SlotClass.SIM1 to "SIM1用",
+      SlotClass.SIM2 to "SIM2用",
+      SlotClass.SHARED to "共通（両スロット）",
+    )
+  return groups
+    .mapNotNull { (cls, label) ->
+      val items = state.items.filter { slotClassOf(it.item, allItems) == cls }
+      if (items.isEmpty()) {
+        null
+      } else {
+        "■ $label\n" +
+          items.joinToString("\n") { item ->
+            val current = item.currentValue ?: "読めない"
+            val mark = if (item.matches) "一致" else "不一致"
+            "${item.item.id}[${item.item.index}]\n  $current → ${item.item.value}（$mark）"
+          }
+      }
+    }
+    .joinToString("\n\n")
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -226,7 +245,7 @@ fun TweaksList() {
           SelectionContainer {
             Text(
               state?.let { itemLinesJa(it) } ?: "読み取り中…",
-              style = TextStyle(fontFamily = FontFamily.Monospace),
+              style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
             )
           }
         }
@@ -293,7 +312,7 @@ fun TweaksList() {
               state?.let {
                 itemLinesJa(it.copy(items = it.items.filter { i -> (i.item.id to i.item.index) in targetIds }))
               } ?: "読み取り中…",
-              style = TextStyle(fontFamily = FontFamily.Monospace),
+              style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
             )
           }
         }
@@ -357,7 +376,7 @@ fun TweaksList() {
                 snapshot.items.joinToString("\n") { item ->
                   "・${item.item.id}[${item.item.index}] → ${item.currentValue ?: "読めなかったため対象外"}"
                 },
-                style = TextStyle(fontFamily = FontFamily.Monospace),
+                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
               )
             }
           }

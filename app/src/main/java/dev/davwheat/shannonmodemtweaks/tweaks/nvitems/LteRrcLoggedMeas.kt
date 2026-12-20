@@ -17,5 +17,6 @@ class LteRrcLoggedMeas : NvItemTweak(), Parcelable {
     get() =
       listOf(
         NvItem(id = "!LTEL3.LTERRC_LOGGED_MEAS", value = "01"),
+        NvItem(id = "!LTEL3.LTERRC_LOGGED_MEAS", index = 1, value = "01"),
       )
 }

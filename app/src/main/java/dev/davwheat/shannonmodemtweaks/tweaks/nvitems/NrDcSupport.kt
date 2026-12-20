@@ -18,6 +18,8 @@ class NrDcSupport : NvItemTweak(), Parcelable {
     get() =
       listOf(
         NvItem(id = "!NRCOMMON.NrDcSupport", value = "01"),
-        NvItem(id = "!NRCOMMON.NrDcSupport_DS", value = "01")
+        NvItem(id = "!NRCOMMON.NrDcSupport_DS", value = "01"),
+        // SIM-based band restriction off; reset by SIM swap (verified 2026-12-20)
+        NvItem(id = "!NRRRC.SIM_BASED_BAND_LIST_SUPPORT", value = "00")
       )
 }
