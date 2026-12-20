@@ -23,16 +23,7 @@ fun getBuildNumber(): Int {
 plugins {
   alias(libs.plugins.androidApplication)
   alias(libs.plugins.kotlinAndroid)
-  id("io.sentry.android.gradle") version "3.13.0"
   id("kotlin-parcelize")
-}
-
-sentry {
-  includeSourceContext.set(true)
-
-  org.set("davwheat")
-  projectName.set("shannon-modem-tweaks")
-  authToken.set(System.getenv("SENTRY_AUTH_TOKEN"))
 }
 
 android {
@@ -53,14 +44,20 @@ android {
   }
 
   signingConfigs {
-    create("release") {
-      val properties = Properties()
-      properties.load(FileInputStream(project.rootProject.file("local.properties")))
-
-      storeFile = file(properties.getProperty("signing.storeFilePath"))
-      storePassword = properties.getProperty("signing.storePassword")
-      keyAlias = properties.getProperty("signing.keyAlias")
-      keyPassword = properties.getProperty("signing.keyPassword")
+    // Only configure release signing when local.properties provides it,
+    // so debug builds/tests work without signing secrets.
+    val localPropsFile = project.rootProject.file("local.properties")
+    val properties = Properties()
+    if (localPropsFile.exists()) {
+      properties.load(FileInputStream(localPropsFile))
+    }
+    if (properties.getProperty("signing.storeFilePath") != null) {
+      create("release") {
+        storeFile = file(properties.getProperty("signing.storeFilePath"))
+        storePassword = properties.getProperty("signing.storePassword")
+        keyAlias = properties.getProperty("signing.keyAlias")
+        keyPassword = properties.getProperty("signing.keyPassword")
+      }
     }
   }
 
@@ -68,17 +65,15 @@ android {
     release {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("release")
+      signingConfigs.findByName("release")?.let { signingConfig = it }
       isDebuggable = false
 
-      manifestPlaceholders["sentryEnvironment"] = "production"
     }
 
     debug {
       signingConfig = signingConfigs.getByName("debug")
       isDebuggable = true
 
-      manifestPlaceholders["sentryEnvironment"] = "development"
     }
   }
 

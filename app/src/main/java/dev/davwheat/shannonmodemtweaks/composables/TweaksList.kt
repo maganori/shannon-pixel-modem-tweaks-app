@@ -1,8 +1,8 @@
 package dev.davwheat.shannonmodemtweaks.composables
 
+import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,11 +19,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -45,33 +50,76 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.davwheat.shannonmodemtweaks.R
+import dev.davwheat.shannonmodemtweaks.safety.HistoryEntry
+import dev.davwheat.shannonmodemtweaks.safety.RootNvAccess
+import dev.davwheat.shannonmodemtweaks.safety.SafetyJson
+import dev.davwheat.shannonmodemtweaks.safety.SafetyStore
+import dev.davwheat.shannonmodemtweaks.safety.Snapshot
+import dev.davwheat.shannonmodemtweaks.safety.TweakConflict
+import dev.davwheat.shannonmodemtweaks.safety.TweakMatchState
+import dev.davwheat.shannonmodemtweaks.safety.TweakState
+import dev.davwheat.shannonmodemtweaks.safety.applyWithSnapshot
+import dev.davwheat.shannonmodemtweaks.safety.conflictsFor
+import dev.davwheat.shannonmodemtweaks.safety.evaluateTweak
+import dev.davwheat.shannonmodemtweaks.safety.restoreSnapshot
 import dev.davwheat.shannonmodemtweaks.tweaks.AllTweaks
 import dev.davwheat.shannonmodemtweaks.tweaks.Tweak
+import dev.davwheat.shannonmodemtweaks.tweaks.nvitems.NvItemTweak
 import dev.davwheat.shannonmodemtweaks.ui.theme.ShannonModemTweaksTheme
 import dev.davwheat.shannonmodemtweaks.utils.InferDevice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+
+private fun stateLabelJa(state: TweakState?): String =
+  when (state?.state) {
+    null -> "確認中…"
+    TweakMatchState.FULL -> "完全一致（${state.matchedCount}/${state.totalCount}）"
+    TweakMatchState.PARTIAL ->
+      "部分一致（${state.matchedCount}/${state.totalCount}）" +
+        if (state.unreadableCount > 0) "・読めない項目 ${state.unreadableCount} 件" else ""
+    TweakMatchState.NONE ->
+      "未適用（0/${state.totalCount}）" +
+        if (state.unreadableCount > 0) "・読めない項目 ${state.unreadableCount} 件" else ""
+  }
+
+private fun itemLinesJa(state: TweakState): String =
+  state.items.joinToString("\n") { item ->
+    val current = item.currentValue ?: "読めない（このFWでは無効な名前の可能性）"
+    val mark = if (item.matches) "一致" else "不一致"
+    "・${item.item.id}[${item.item.index}]\n  現在: $current / tweak値: ${item.item.value}（$mark）"
+  }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TweaksList() {
   val defaultTerminalText = stringResource(R.string.default_terminal_output)
+  val context = LocalContext.current
+  val store = remember { SafetyStore(context.filesDir) }
+  val access = remember { RootNvAccess() }
 
   val listState = rememberLazyListState()
   var outputText by rememberSaveable { mutableStateOf(defaultTerminalText) }
   val allowTweaks = InferDevice.shouldAllowTweaks()
   var isLoadingTweaksState by rememberSaveable { mutableStateOf(allowTweaks) }
   var tweakStateLoadingProgress by rememberSaveable { mutableIntStateOf(0) }
-  var tweaksState by rememberSaveable { mutableStateOf<Map<Tweak, Boolean?>>(mapOf()) }
+  var tweaksState by remember { mutableStateOf<Map<String, TweakState>>(mapOf()) }
+  var snapshots by remember { mutableStateOf<List<Snapshot>>(emptyList()) }
+
+  // Dialog state
+  var detailTweak by remember { mutableStateOf<NvItemTweak?>(null) }
+  var applyTweak by remember { mutableStateOf<NvItemTweak?>(null) }
+  var restoreTweak by remember { mutableStateOf<NvItemTweak?>(null) }
+  var exportJson by remember { mutableStateOf<String?>(null) }
+  var historyText by remember { mutableStateOf<String?>(null) }
+  var busy by rememberSaveable { mutableStateOf(false) }
 
   val allTweaks = AllTweaks.entries
-  val tweaksCount = allTweaks.sumOf { it.value.size }
+  val flatTweaks = remember { allTweaks.flatMap { it.value }.filterIsInstance<NvItemTweak>() }
+  val tweaksCount = flatTweaks.size
 
   val outputVerticalScrollState = rememberScrollState()
   val outputHorizontalScrollState = rememberScrollState()
-
   val scope = rememberCoroutineScope()
   val device = remember { InferDevice.getDevice().first }
 
@@ -79,22 +127,26 @@ fun TweaksList() {
     scope.launch { outputText = outputText + text + "\n" }
   }
 
+  fun refreshTweak(tweak: NvItemTweak) {
+    scope.launch {
+      val state = withContext(Dispatchers.IO) { evaluateTweak(tweak, access) }
+      tweaksState = tweaksState + (tweak.name to state)
+      snapshots = withContext(Dispatchers.IO) { store.loadSnapshots() }
+    }
+  }
+
   LaunchedEffect(isLoadingTweaksState) {
     if (!isLoadingTweaksState) return@LaunchedEffect
-
-    tweaksState =
+    val loaded =
       withContext(Dispatchers.IO) {
-        val t = allTweaks.flatMap { it.value }
-
-        mapOf<Tweak, Boolean?>(
-          *t.map { tweak ->
-            Thread.sleep(50L)
-            tweakStateLoadingProgress += 1
-            Pair(tweak, tweak.isTweakEnabled())
-          }
-            .toTypedArray())
+        flatTweaks.associate { tweak ->
+          Thread.sleep(50L)
+          tweakStateLoadingProgress += 1
+          tweak.name to evaluateTweak(tweak, access)
+        }
       }
-
+    tweaksState = loaded
+    snapshots = withContext(Dispatchers.IO) { store.loadSnapshots() }
     isLoadingTweaksState = false
   }
 
@@ -108,11 +160,7 @@ fun TweaksList() {
   if (isLoadingTweaksState) {
     Dialog(onDismissRequest = {}) {
       Surface(modifier = Modifier.clip(RoundedCornerShape(8.dp))) {
-        Column(
-          modifier = Modifier
-            .padding(24.dp)
-            .fillMaxWidth()
-        ) {
+        Column(modifier = Modifier.padding(24.dp).fillMaxWidth()) {
           Text(
             stringResource(
               R.string.loading_tweak_states_dialog,
@@ -123,7 +171,7 @@ fun TweaksList() {
             modifier = Modifier.padding(bottom = 8.dp),
           )
           Text(
-            stringResource(R.string.loading_tweak_states_dialog_description),
+            "モデムの設定値（NV）を読み取っています。書き込みはしていません。",
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(bottom = 16.dp),
           )
@@ -136,22 +184,254 @@ fun TweaksList() {
     }
   }
 
-  Column(
-    modifier = Modifier.fillMaxSize(),
-  ) {
+  // --- Detail dialog (read-only) ---
+  detailTweak?.let { tweak ->
+    val state = tweaksState[tweak.name]
+    AlertDialog(
+      onDismissRequest = { detailTweak = null },
+      title = { Text(tweak.name) },
+      text = {
+        Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+          Text(stateLabelJa(state), fontWeight = FontWeight.Bold)
+          Text(
+            "「現在」は今モデムに入っている値、「tweak値」はこの項目を適用すると書き込まれる値です。",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(vertical = 8.dp),
+          )
+          SelectionContainer {
+            Text(
+              state?.let { itemLinesJa(it) } ?: "読み取り中…",
+              style = TextStyle(fontFamily = FontFamily.Monospace),
+            )
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { detailTweak = null }) { Text("閉じる") } },
+    )
+  }
+
+  // --- Apply preview dialog ---
+  applyTweak?.let { tweak ->
+    val state = tweaksState[tweak.name]
+    val conflicts = remember(tweak) { conflictsFor(tweak, flatTweaks) }
+    AlertDialog(
+      onDismissRequest = { if (!busy) applyTweak = null },
+      title = { Text("適用前の確認") },
+      text = {
+        Column(modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+          Text(tweak.name, fontWeight = FontWeight.Bold)
+          Text(
+            "適用すると、下の値がモデムに書き込まれます。適用前の値は自動で保存（スナップショット）され、あとから「元に戻す」で書き戻せます。",
+            modifier = Modifier.padding(vertical = 8.dp),
+          )
+          if (conflicts.isNotEmpty()) {
+            Text(
+              "⚠ 競合警告: 次の項目と同じ場所を書き換えます。後から適用した方が勝ちます。\n" +
+                conflicts.joinToString("\n") {
+                  "・${if (it.firstName == tweak.name) it.secondName else it.firstName}（共通 ${it.sharedKeys.size} 件）"
+                },
+              color = MaterialTheme.colorScheme.error,
+              modifier = Modifier.padding(bottom = 8.dp),
+            )
+          }
+          SelectionContainer {
+            Text(
+              state?.let { itemLinesJa(it) } ?: "読み取り中…",
+              style = TextStyle(fontFamily = FontFamily.Monospace),
+            )
+          }
+        }
+      },
+      confirmButton = {
+        Button(
+          enabled = !busy && state != null,
+          onClick = {
+            busy = true
+            scope.launch {
+              val result = withContext(Dispatchers.IO) { applyWithSnapshot(tweak, access) }
+              withContext(Dispatchers.IO) {
+                store.saveSnapshot(result.snapshot)
+                store.appendHistory(
+                  HistoryEntry(
+                    System.currentTimeMillis(),
+                    "apply",
+                    tweak.name,
+                    result.success,
+                    "${result.verifiedCount}/${result.totalCount} verified",
+                  )
+                )
+              }
+              appendToOutput(
+                "${if (result.success) "Success" else "Failure"} - 適用 ${tweak.name}: " +
+                  "読み返し確認 ${result.verifiedCount}/${result.totalCount}\n${result.output}\n${"-".repeat(32)}"
+              )
+              busy = false
+              applyTweak = null
+              refreshTweak(tweak)
+            }
+          },
+        ) { Text(if (busy) "適用中…" else "保存して適用する") }
+      },
+      dismissButton = {
+        TextButton(enabled = !busy, onClick = { applyTweak = null }) { Text("やめる") }
+      },
+    )
+  }
+
+  // --- Restore preview dialog ---
+  restoreTweak?.let { tweak ->
+    val snapshot = snapshots.lastOrNull { it.tweakName == tweak.name }
+    AlertDialog(
+      onDismissRequest = { if (!busy) restoreTweak = null },
+      title = { Text("元に戻す前の確認") },
+      text = {
+        Column(modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+          Text(tweak.name, fontWeight = FontWeight.Bold)
+          if (snapshot == null) {
+            Text("保存された適用前の値がありません。このアプリで適用したときに自動保存された分だけ戻せます。")
+          } else {
+            Text(
+              "適用前に保存した値（${SafetyJson.isoTime(snapshot.timestampMs)}）を書き戻し、読み返して確認します。" +
+                "保存時に読めなかった項目は戻せないので飛ばします。",
+              modifier = Modifier.padding(vertical = 8.dp),
+            )
+            SelectionContainer {
+              Text(
+                snapshot.items.joinToString("\n") { item ->
+                  "・${item.item.id}[${item.item.index}] → ${item.currentValue ?: "読めなかったため対象外"}"
+                },
+                style = TextStyle(fontFamily = FontFamily.Monospace),
+              )
+            }
+          }
+        }
+      },
+      confirmButton = {
+        Button(
+          enabled = !busy && snapshot != null,
+          onClick = {
+            if (snapshot == null) return@Button
+            busy = true
+            scope.launch {
+              val result = withContext(Dispatchers.IO) { restoreSnapshot(snapshot, access) }
+              withContext(Dispatchers.IO) {
+                store.appendHistory(
+                  HistoryEntry(
+                    System.currentTimeMillis(),
+                    "restore",
+                    tweak.name,
+                    result.success,
+                    "${result.verifiedCount}/${result.restoredCount} verified, " +
+                      "${result.skippedUnreadable} skipped",
+                  )
+                )
+              }
+              appendToOutput(
+                "${if (result.success) "Success" else "Failure"} - 復元 ${tweak.name}: " +
+                  "読み返し確認 ${result.verifiedCount}/${result.restoredCount}、対象外 ${result.skippedUnreadable} 件\n" +
+                  "${result.output}\n${"-".repeat(32)}"
+              )
+              busy = false
+              restoreTweak = null
+              refreshTweak(tweak)
+            }
+          },
+        ) { Text(if (busy) "復元中…" else "元に戻す") }
+      },
+      dismissButton = {
+        TextButton(enabled = !busy, onClick = { restoreTweak = null }) { Text("やめる") }
+      },
+    )
+  }
+
+  // --- Export dialog ---
+  exportJson?.let { json ->
+    AlertDialog(
+      onDismissRequest = { exportJson = null },
+      title = { Text("NV状態JSON") },
+      text = {
+        Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+          Text(
+            "全項目の現在値と一致状態です。キャプチャ前後に残すと、後から状態を証明できます。",
+            modifier = Modifier.padding(bottom = 8.dp),
+          )
+          SelectionContainer {
+            Text(json, style = TextStyle(fontFamily = FontFamily.Monospace))
+          }
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            val intent =
+              Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_TEXT, json)
+                putExtra(Intent.EXTRA_SUBJECT, "nv-state.json")
+              }
+            context.startActivity(Intent.createChooser(intent, "NV状態JSONを共有"))
+          }
+        ) { Text("共有する") }
+      },
+      dismissButton = { TextButton(onClick = { exportJson = null }) { Text("閉じる") } },
+    )
+  }
+
+  // --- History dialog ---
+  historyText?.let { text ->
+    AlertDialog(
+      onDismissRequest = { historyText = null },
+      title = { Text("適用・復元の履歴") },
+      text = {
+        Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+          SelectionContainer { Text(text) }
+        }
+      },
+      confirmButton = { TextButton(onClick = { historyText = null }) { Text("閉じる") } },
+    )
+  }
+
+  Column(modifier = Modifier.fillMaxSize()) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      OutlinedButton(
+        enabled = !isLoadingTweaksState,
+        onClick = {
+          exportJson =
+            SafetyJson.exportStatesJson(
+              flatTweaks.mapNotNull { tweaksState[it.name] },
+              System.currentTimeMillis(),
+            )
+        },
+      ) { Text("NV状態JSON") }
+      OutlinedButton(
+        onClick = {
+          scope.launch {
+            val entries = withContext(Dispatchers.IO) { store.loadHistory() }
+            historyText =
+              if (entries.isEmpty()) "まだ履歴はありません。"
+              else
+                entries.reversed().joinToString("\n") { e ->
+                  "${SafetyJson.isoTime(e.timestampMs)} ${if (e.action == "apply") "適用" else "復元"} " +
+                    "${e.tweakName} ${if (e.success) "成功" else "失敗"} (${e.detail})"
+                }
+          }
+        }
+      ) { Text("履歴") }
+    }
+
     LazyColumn(
-      modifier = Modifier
-        .fillMaxSize()
-        .weight(66f),
+      modifier = Modifier.fillMaxSize().weight(66f),
       state = listState,
       content = {
         if (!allowTweaks) {
           item {
             Surface(
               modifier =
-              Modifier
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(8.dp)),
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                  .clip(RoundedCornerShape(8.dp)),
               tonalElevation = 2.dp,
               shadowElevation = 2.dp,
             ) {
@@ -181,23 +461,18 @@ fun TweaksList() {
 
         allTweaks.forEach { (category, tweaks) ->
           stickyHeader(key = category) { TweaksCategoryHeader(category = category) }
-
-          items(tweaks.filter {
-            it.isTweakCompatible(device)
-          }) {
-            TweaksListItem(
-              tweak = it,
-              enabled = allowTweaks,
-              onOutput = ::appendToOutput,
-              isTweakApplied = tweaksState[it],
-              onTweakApplied = {
-                scope.launch {
-                  val map = tweaksState.toMutableMap()
-                  map[it] = withContext(Dispatchers.IO) { it.isTweakEnabled() }
-                  tweaksState = map
-                }
-              },
-            )
+          items(tweaks.filter { it.isTweakCompatible(device) }) { tweak ->
+            if (tweak is NvItemTweak) {
+              TweaksListItem(
+                tweak = tweak,
+                enabled = allowTweaks && !busy,
+                state = tweaksState[tweak.name],
+                hasSnapshot = snapshots.any { it.tweakName == tweak.name },
+                onDetail = { detailTweak = tweak },
+                onApply = { applyTweak = tweak },
+                onRestore = { restoreTweak = tweak },
+              )
+            }
           }
         }
       },
@@ -205,12 +480,11 @@ fun TweaksList() {
 
     Box(
       modifier =
-      Modifier
-        .weight(34f)
-        .background(Color.Black)
-        .fillMaxSize()
-        .verticalScroll(outputVerticalScrollState)
-        .horizontalScroll(outputHorizontalScrollState),
+        Modifier.weight(34f)
+          .background(Color.Black)
+          .fillMaxSize()
+          .verticalScroll(outputVerticalScrollState)
+          .horizontalScroll(outputHorizontalScrollState),
     ) {
       SelectionContainer {
         Text(
@@ -218,11 +492,11 @@ fun TweaksList() {
           modifier = Modifier.padding(8.dp),
           color = Color.White,
           style =
-          TextStyle(
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Normal,
-            fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-          ),
+            TextStyle(
+              fontFamily = FontFamily.Monospace,
+              fontWeight = FontWeight.Normal,
+              fontSize = MaterialTheme.typography.bodyMedium.fontSize,
+            ),
         )
       }
     }
@@ -232,13 +506,7 @@ fun TweaksList() {
 @Composable
 fun TweaksCategoryHeader(modifier: Modifier = Modifier, category: String) {
   Surface(modifier = modifier.fillMaxWidth()) {
-    Row(
-      modifier =
-      Modifier.padding(
-        horizontal = 12.dp,
-        vertical = 8.dp,
-      )
-    ) {
+    Row(modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
       Text(text = category, style = MaterialTheme.typography.titleMedium)
     }
   }
@@ -247,57 +515,45 @@ fun TweaksCategoryHeader(modifier: Modifier = Modifier, category: String) {
 @Composable
 fun TweaksListItem(
   modifier: Modifier = Modifier,
-  tweak: Tweak,
+  tweak: NvItemTweak,
   enabled: Boolean,
-  onOutput: (String) -> Unit,
-  isTweakApplied: Boolean?,
-  onTweakApplied: () -> Unit,
+  state: TweakState?,
+  hasSnapshot: Boolean,
+  onDetail: () -> Unit,
+  onApply: () -> Unit,
+  onRestore: () -> Unit,
 ) {
-  var isEnabling by rememberSaveable { mutableStateOf(false) }
-
-  fun enableTweak() {
-    if (!enabled || (isTweakApplied != false && !tweak.canBeDisabled)) return
-
-    isEnabling = true
-
-    val (success, output) = tweak.applyTweak()
-
-    isEnabling = false
-
-    onOutput(
-      "${if (success) "Success" else "Failure"} - ${tweak.name}:\n\n${output}\n${"-".repeat(32)}",
-    )
-    onTweakApplied()
-  }
-
-  Timber.d(tweak.name)
-  Timber.d("isEnabling: $isEnabling")
-  Timber.d("isTweakApplied: $isTweakApplied")
-  Timber.d("-----------")
-
-  Surface(modifier = Modifier.clickable { enableTweak() }) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = modifier.padding(vertical = 12.dp, horizontal = 16.dp),
-    ) {
-      Column(
-        modifier = Modifier
-          .weight(1f)
-          .padding(end = 16.dp),
-      ) {
-        Text(
-          text = tweak.name,
-          style = MaterialTheme.typography.bodyLarge,
-          modifier = Modifier.padding(bottom = 8.dp),
-        )
-        Text(text = tweak.description, style = MaterialTheme.typography.bodyMedium)
-      }
-
-      Switch(
-        checked = isTweakApplied == true || isEnabling,
-        enabled = (isTweakApplied == false && !tweak.canBeDisabled) && enabled,
-        onCheckedChange = { enableTweak() },
+  Surface {
+    Column(modifier = modifier.padding(vertical = 12.dp, horizontal = 16.dp)) {
+      Text(
+        text = tweak.name,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(bottom = 4.dp),
       )
+      Text(text = tweak.description, style = MaterialTheme.typography.bodyMedium)
+      Text(
+        text = stateLabelJa(state),
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(vertical = 6.dp),
+      )
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = onDetail) { Text("詳細") }
+        Button(
+          enabled = enabled && state?.state != TweakMatchState.FULL,
+          onClick = onApply,
+        ) { Text("適用…") }
+        OutlinedButton(enabled = enabled && hasSnapshot, onClick = onRestore) {
+          Text("元に戻す…")
+        }
+      }
+      if (!hasSnapshot) {
+        Text(
+          "適用前の保存が無いため「元に戻す」は使えません（このアプリで適用すると自動保存されます）。",
+          style = MaterialTheme.typography.bodySmall,
+          modifier = Modifier.padding(top = 4.dp),
+        )
+      }
     }
   }
 }

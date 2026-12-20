@@ -1,6 +1,7 @@
 package dev.davwheat.shannonmodemtweaks.tweaks
 
 import dev.davwheat.shannonmodemtweaks.tweaks.nvitems.AdditionalNrSaLocking
+import dev.davwheat.shannonmodemtweaks.tweaks.nvitems.AdditionalNrSaLockingJP
 import dev.davwheat.shannonmodemtweaks.tweaks.nvitems.LteRrcLoggedMeas
 import dev.davwheat.shannonmodemtweaks.tweaks.nvitems.NrCommHpUePc1Dot5SupportedBands
 import dev.davwheat.shannonmodemtweaks.tweaks.nvitems.NrConfigMode
@@ -40,6 +41,7 @@ val AllTweaks: Map<String, List<Tweak>> =
         PhyUeSpecificRefSigSupport(),
         AdditionalLteBands(),
         AdditionalNrSaLocking(),
+        AdditionalNrSaLockingJP(),
         SrsTxSwitch(),
         NrCommHpUePc1Dot5SupportedBands(),
         Qam256UploadSupport(),
