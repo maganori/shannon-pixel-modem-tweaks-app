@@ -196,8 +196,12 @@ class NvSafetyTest {
         NvItem("DS.NV_B", "01"),
         NvItem("NV_C", "01"),
       )
+    // NV_C has no DS counterpart in the tweak, so it is shared: written either way.
     assertEquals(listOf("NV_A", "NV_C"), filterBySlot(items, SlotSelection.SLOT1).map { it.id })
-    assertEquals(listOf("NV_A_DS", "DS.NV_B"), filterBySlot(items, SlotSelection.SLOT2).map { it.id })
+    assertEquals(
+      listOf("NV_A_DS", "DS.NV_B", "NV_C"),
+      filterBySlot(items, SlotSelection.SLOT2).map { it.id },
+    )
     assertEquals(4, filterBySlot(items, SlotSelection.BOTH).size)
   }
 }

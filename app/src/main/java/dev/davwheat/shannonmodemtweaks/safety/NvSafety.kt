@@ -114,18 +114,37 @@ data class TweakState(
 
 /**
  * Which SIM slot's NV items to apply. Items whose id ends with "_DS" or
- * starts with "DS." belong to slot 2; the rest belong to slot 1 (items with
- * no DS counterpart, e.g. !SAEL3.*, are shared and counted as slot 1).
+ * starts with "DS." belong to slot 2. Items with no DS counterpart in the
+ * same tweak are shared between slots and written for either selection.
  */
 enum class SlotSelection { SLOT1, SLOT2, BOTH }
 
 fun NvItem.isDsItem(): Boolean = id.endsWith("_DS") || id.startsWith("DS.")
 
+enum class SlotClass { SIM1, SIM2, SHARED }
+
+/**
+ * Classifies [item] within its tweak's [items]: DS items are SIM2; a non-DS
+ * item is SIM1 only when its DS counterpart is also in the tweak, otherwise
+ * it has no per-slot variant and is SHARED (written for either selection).
+ */
+fun slotClassOf(item: NvItem, items: List<NvItem>): SlotClass {
+  if (item.isDsItem()) return SlotClass.SIM2
+  val ids = items.map { it.id }.toSet()
+  return if ((item.id + "_DS") in ids || ("DS." + item.id) in ids) {
+    SlotClass.SIM1
+  } else {
+    SlotClass.SHARED
+  }
+}
+
 fun filterBySlot(items: List<NvItem>, selection: SlotSelection): List<NvItem> =
   when (selection) {
     SlotSelection.BOTH -> items
-    SlotSelection.SLOT1 -> items.filter { !it.isDsItem() }
-    SlotSelection.SLOT2 -> items.filter { it.isDsItem() }
+    SlotSelection.SLOT1 ->
+      items.filter { slotClassOf(it, items) != SlotClass.SIM2 }
+    SlotSelection.SLOT2 ->
+      items.filter { slotClassOf(it, items) != SlotClass.SIM1 }
   }
 
 /** Reads current values for every item of [tweak] (one read per distinct id). */

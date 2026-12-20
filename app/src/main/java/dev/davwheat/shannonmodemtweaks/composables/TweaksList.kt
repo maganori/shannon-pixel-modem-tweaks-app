@@ -55,7 +55,9 @@ import dev.davwheat.shannonmodemtweaks.safety.HistoryEntry
 import dev.davwheat.shannonmodemtweaks.safety.RootNvAccess
 import dev.davwheat.shannonmodemtweaks.safety.SafetyJson
 import dev.davwheat.shannonmodemtweaks.safety.SafetyStore
+import dev.davwheat.shannonmodemtweaks.safety.SlotClass
 import dev.davwheat.shannonmodemtweaks.safety.SlotSelection
+import dev.davwheat.shannonmodemtweaks.safety.slotClassOf
 import dev.davwheat.shannonmodemtweaks.safety.filterBySlot
 import dev.davwheat.shannonmodemtweaks.safety.isDsItem
 import dev.davwheat.shannonmodemtweaks.safety.Snapshot
@@ -83,14 +85,23 @@ private fun stateLabelJa(state: TweakState?): String {
       TweakMatchState.PARTIAL -> "部分一致"
       TweakMatchState.NONE -> "未適用"
     }
-  val sim1 = state.items.filter { !it.item.isDsItem() }
-  val sim2 = state.items.filter { it.item.isDsItem() }
+  val allItems = state.items.map { it.item }
+  fun group(cls: SlotClass) = state.items.filter { slotClassOf(it.item, allItems) == cls }
+  val sim1 = group(SlotClass.SIM1)
+  val sim2 = group(SlotClass.SIM2)
+  val shared = group(SlotClass.SHARED)
   val counts =
     if (sim2.isEmpty()) {
       "（${state.matchedCount}/${state.totalCount}）"
     } else {
-      "（SIM1 ${sim1.count { it.matches }}/${sim1.size}・" +
-        "SIM2 ${sim2.count { it.matches }}/${sim2.size}）"
+      val parts =
+        listOf(
+          "SIM1" to sim1,
+          "SIM2" to sim2,
+          "共通" to shared,
+        ).filter { it.second.isNotEmpty() }
+          .joinToString("・") { (label, g) -> "$label ${g.count { it.matches }}/${g.size}" }
+      "（$parts）"
     }
   val unreadable =
     if (state.unreadableCount > 0) "・読めない項目 ${state.unreadableCount} 件" else ""
@@ -271,8 +282,8 @@ fun TweaksList() {
               }
             }
             Text(
-              "SIM1は無印の項目、SIM2は_DS付きの項目だけを書き換えます。" +
-                "両スロット共通の項目はSIM1側に含まれます。",
+              "SIM1は無印の項目、SIM2は_DS付きの項目を書き換えます。" +
+                "両スロット共通の項目はどちらを選んでも書き込まれます。",
               style = MaterialTheme.typography.bodySmall,
               modifier = Modifier.padding(bottom = 8.dp),
             )
